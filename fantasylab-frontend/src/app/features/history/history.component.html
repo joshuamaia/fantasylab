@@ -1,0 +1,171 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <h1>{{ 'history.title' | t }}</h1>
+      <p>{{ 'history.subtitle' | t: { team: auth.user()?.teamName ?? '' } }}</p>
+    </div>
+  </header>
+
+  <p-tabs [value]="tab()" (valueChange)="tab.set($any($event))">
+    <p-tablist>
+      <p-tab value="rounds"><i class="pi pi-chart-bar"></i>&nbsp;{{ 'history.rounds' | t }}</p-tab>
+      <p-tab value="lineups"><i class="pi pi-sitemap"></i>&nbsp;{{ 'history.lineups' | t }}</p-tab>
+      <p-tab value="events"><i class="pi pi-bolt"></i>&nbsp;{{ 'history.events' | t }}</p-tab>
+      <p-tab value="results"><i class="pi pi-flag"></i>&nbsp;{{ 'history.results' | t }}</p-tab>
+      <p-tab value="prices"><i class="pi pi-chart-line"></i>&nbsp;{{ 'history.prices' | t }}</p-tab>
+    </p-tablist>
+    <p-tabpanels>
+      <p-tabpanel value="rounds">
+        @if (rounds(); as list) {
+          @if (list.length) {
+            <div class="grid grid-2">
+              <section class="card">
+                <div class="card-title"><h2><i class="pi pi-chart-bar"></i>{{ 'common.points' | t }}</h2></div>
+                <p-chart type="bar" [data]="pointsChart()" [options]="barOptions()" height="220px" />
+              </section>
+              <section class="card">
+                <div class="card-title"><h2><i class="pi pi-sort-numeric-up"></i>{{ 'history.position' | t }}</h2></div>
+                <p-chart type="line" [data]="positionChart()" [options]="positionOptions()" height="220px" />
+              </section>
+            </div>
+            <section class="card">
+              <p-table [value]="list" [tableStyle]="{ 'min-width': '36rem' }">
+                <ng-template #header>
+                  <tr><th>{{ 'common.round' | t }}</th><th class="right">{{ 'common.points' | t }}</th>
+                    <th class="right">{{ 'common.total' | t }}</th><th class="center">{{ 'history.position' | t }}</th>
+                    <th class="right">{{ 'common.patrimony' | t }}</th></tr>
+                </ng-template>
+                <ng-template #body let-r>
+                  <tr><td class="strong">{{ 'common.roundN' | t: { n: r.roundNumber } }}</td>
+                    <td class="right"><fl-points [value]="r.points" /></td>
+                    <td class="right num">{{ r.totalPoints | num }}</td>
+                    <td class="center num strong">{{ r.position ? r.position + 'º' : '—' }}</td>
+                    <td class="right num">{{ r.patrimony | money }}</td></tr>
+                </ng-template>
+              </p-table>
+            </section>
+          } @else {
+            <div class="card"><fl-empty icon="pi pi-history" [title]="'history.empty' | t" /></div>
+          }
+        } @else {
+          <p-skeleton height="18rem" borderRadius="16px" />
+        }
+      </p-tabpanel>
+
+      <p-tabpanel value="lineups">
+        @if (lineups().length) {
+          <div class="lineup-history">
+            <section class="card">
+              <div class="card-title">
+                <h2><i class="pi pi-sitemap"></i>{{ 'common.roundN' | t: { n: lineupRound() } }}</h2>
+                <p-select [options]="roundOptions()" optionLabel="label" optionValue="value" [ngModel]="lineupRound()"
+                          (ngModelChange)="lineupRound.set($event)" />
+              </div>
+              @if (selectedLineup(); as l) {
+                <fl-pitch [players]="lineupPitch()" [slots]="lineupSlots()" [showPoints]="true" [interactive]="false" [compact]="true" />
+              }
+            </section>
+            @if (selectedLineup(); as l) {
+              <section class="card summary">
+                <div><span class="muted small">{{ 'lineup.formation' | t }}</span><strong>{{ l.formation }}</strong></div>
+                <div><span class="muted small">{{ 'common.points' | t }}</span><strong class="green">{{ l.points | num }}</strong></div>
+                <div><span class="muted small">{{ 'history.position' | t }}</span><strong>{{ l.rankingPosition ? l.rankingPosition + 'º' : '—' }}</strong></div>
+                <div><span class="muted small">{{ 'common.teamValue' | t }}</span><strong>{{ l.teamValue | money }}</strong></div>
+                <div class="list full">
+                  @for (p of l.players; track p.playerId) {
+                    <div class="list-item">
+                      <fl-position [position]="p.position" />
+                      <a class="ellipsis" [routerLink]="['/players', p.playerId]">{{ p.playerName }}</a>
+                      @if (p.captain) { <span class="cap">C</span> }
+                      <span class="spacer"></span>
+                      <span class="small muted num">{{ p.price | money }}</span>
+                      <fl-points [value]="p.points" />
+                    </div>
+                  }
+                </div>
+              </section>
+            }
+          </div>
+        } @else {
+          <div class="card"><fl-empty icon="pi pi-sitemap" [title]="'history.empty' | t" /></div>
+        }
+      </p-tabpanel>
+
+      <p-tabpanel value="events">
+        <section class="card">
+          <div class="card-title">
+            <h2><i class="pi pi-bolt"></i>{{ 'history.events' | t }}</h2>
+            <p-select [options]="eventRoundOptions()" optionLabel="label" optionValue="value" [ngModel]="eventRound()"
+                      (ngModelChange)="onEventRound($event)" />
+          </div>
+          <p-table [value]="events()?.content ?? []" [tableStyle]="{ 'min-width': '40rem' }" size="small">
+            <ng-template #header>
+              <tr><th>{{ 'common.round' | t }}</th><th class="right">{{ 'common.minute' | t }}</th><th>{{ 'rules.event' | t }}</th>
+                <th>{{ 'common.player' | t }}</th><th>{{ 'common.club' | t }}</th></tr>
+            </ng-template>
+            <ng-template #body let-e>
+              <tr><td>R{{ e.roundNumber }}</td><td class="right num">{{ e.minute }}'</td>
+                <td><span class="chip" [class.green]="e.type === 'GOAL'" [class.red]="e.type === 'RED_CARD' || e.type === 'OWN_GOAL'"
+                          [class.amber]="e.type === 'YELLOW_CARD'">{{ 'event.' + e.type | t }}</span></td>
+                <td>{{ e.playerName }}</td><td class="muted">{{ e.clubShortName }}</td></tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr><td colspan="5"><fl-empty icon="pi pi-bolt" [title]="'common.noData' | t" /></td></tr>
+            </ng-template>
+          </p-table>
+          @if (events(); as page) {
+            @if (page.totalPages > 1) {
+              <p-paginator [rows]="page.size" [totalRecords]="page.totalElements" [first]="page.page * page.size"
+                           (onPageChange)="onEventPage($event)" />
+            }
+          }
+        </section>
+      </p-tabpanel>
+
+      <p-tabpanel value="results">
+        @for (group of resultsByRound(); track group.round) {
+          <section class="card results">
+            <div class="card-title"><h2><i class="pi pi-flag"></i>{{ 'common.roundN' | t: { n: group.round } }}</h2></div>
+            <div class="fixtures">
+              @for (m of group.matches; track m.id) {
+                <div class="match-line">
+                  <span class="home"><span class="ellipsis">{{ m.home.name }}</span><fl-crest [club]="m.home" [size]="24" /></span>
+                  <span class="score">{{ m.homeScore }} - {{ m.awayScore }}</span>
+                  <span class="away"><fl-crest [club]="m.away" [size]="24" /><span class="ellipsis">{{ m.away.name }}</span></span>
+                </div>
+              }
+            </div>
+          </section>
+        } @empty {
+          <div class="card"><fl-empty icon="pi pi-flag" [title]="'history.empty' | t" /></div>
+        }
+      </p-tabpanel>
+
+      <p-tabpanel value="prices">
+        <section class="card">
+          <div class="card-title">
+            <h2><i class="pi pi-chart-line"></i>{{ 'player.priceHistory' | t }}</h2>
+            <p-select [options]="playerOptions()" optionLabel="label" optionValue="value" [ngModel]="pricePlayer()"
+                      (ngModelChange)="selectPricePlayer($event)" [filter]="true" [placeholder]="'common.player' | t" />
+          </div>
+          @if (prices().length) {
+            <p-chart type="line" [data]="priceChart()" [options]="lineOptions()" height="260px" />
+            <p-table [value]="prices()" size="small" styleClass="price-table">
+              <ng-template #header>
+                <tr><th>{{ 'common.round' | t }}</th><th class="right">{{ 'common.points' | t }}</th>
+                  <th class="right">{{ 'common.price' | t }}</th><th class="right">{{ 'common.variation' | t }}</th></tr>
+              </ng-template>
+              <ng-template #body let-p>
+                <tr><td>R{{ p.roundNumber }}</td><td class="right"><fl-points [value]="p.roundPoints" /></td>
+                  <td class="right num">{{ p.oldPrice | money }} → <strong>{{ p.newPrice | money }}</strong></td>
+                  <td class="right"><fl-points [value]="p.variation" /></td></tr>
+              </ng-template>
+            </p-table>
+          } @else {
+            <fl-empty icon="pi pi-chart-line" [title]="'history.pickPlayer' | t" />
+          }
+        </section>
+      </p-tabpanel>
+    </p-tabpanels>
+  </p-tabs>
+</div>

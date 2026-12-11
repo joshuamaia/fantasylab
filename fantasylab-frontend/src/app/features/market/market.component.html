@@ -1,0 +1,172 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <h1>{{ 'market.title' | t }}</h1>
+      <p>{{ 'market.subtitle' | t }}</p>
+    </div>
+    <div class="actions">
+      <button pButton type="button" icon="pi pi-list" [label]="'market.transactions' | t" [outlined]="true"
+              severity="secondary" (click)="openTransactions()"></button>
+      <a pButton routerLink="/lineup" icon="pi pi-sitemap" [label]="'nav.lineup' | t"></a>
+    </div>
+  </header>
+
+  @if (lineup() && !marketOpen()) {
+    <div class="banner warn"><i class="pi pi-lock"></i>{{ 'market.closedBanner' | t }}</div>
+  }
+
+  <div class="market-layout">
+    <section class="card filters" [formGroup]="form">
+      <div class="filters-row">
+        <span class="p-input-icon search">
+          <i class="pi pi-search"></i>
+          <input pInputText formControlName="name" [placeholder]="'market.name' | t" [attr.aria-label]="'market.name' | t" />
+        </span>
+        <p-select formControlName="clubId" [options]="clubs()" optionLabel="name" optionValue="id" [showClear]="true"
+                  [filter]="true" filterBy="name,shortName" [placeholder]="'common.club' | t" styleClass="club-select">
+          <ng-template #item let-club>
+            <span class="row"><fl-crest [club]="club" [size]="18" />{{ club.name }}</span>
+          </ng-template>
+        </p-select>
+        <p-select formControlName="status" [options]="statusOptions()" optionLabel="label" optionValue="value"
+                  [showClear]="true" [placeholder]="'common.status' | t" />
+        <p-select formControlName="sort" [options]="sortOptions()" optionLabel="label" optionValue="value"
+                  [placeholder]="'market.sortBy' | t" />
+        <button pButton type="button" [text]="true" severity="secondary"
+                [icon]="form.controls.direction.value === 'asc' ? 'pi pi-sort-amount-up-alt' : 'pi pi-sort-amount-down'"
+                (click)="toggleDirection()" [attr.aria-label]="'market.sortBy' | t"></button>
+      </div>
+      <div class="filters-row">
+        <p-selectbutton formControlName="position" [options]="positionOptions()" optionLabel="label" optionValue="value"
+                        [allowEmpty]="true" />
+        <p-inputnumber formControlName="minPrice" mode="decimal" [minFractionDigits]="0" [maxFractionDigits]="2"
+                       [placeholder]="'market.minPrice' | t" inputStyleClass="num-input" />
+        <p-inputnumber formControlName="maxPrice" mode="decimal" [minFractionDigits]="0" [maxFractionDigits]="2"
+                       [placeholder]="'market.maxPrice' | t" inputStyleClass="num-input" />
+        <p-inputnumber formControlName="minAverage" mode="decimal" [minFractionDigits]="0" [maxFractionDigits]="2"
+                       [placeholder]="'market.minAverage' | t" inputStyleClass="num-input" />
+        <label class="check">
+          <p-checkbox formControlName="onlyValued" [binary]="true" inputId="onlyValued" />
+          <span>{{ 'market.onlyValued' | t }}</span>
+        </label>
+        <span class="spacer"></span>
+        <button pButton type="button" [text]="true" icon="pi pi-filter-slash" [label]="'common.clear' | t"
+                severity="secondary" (click)="clear()"></button>
+      </div>
+    </section>
+
+    <aside class="card squad">
+      @if (lineup(); as l) {
+        <div class="money">
+          <span class="muted small">{{ 'common.balance' | t }}</span>
+          <strong>{{ l.balance | money }}</strong>
+        </div>
+        <div class="money">
+          <span class="muted small">{{ 'common.teamValue' | t }}</span>
+          <strong class="muted-strong">{{ l.teamValue | money }}</strong>
+        </div>
+        <div class="slots">
+          <span class="chip green">{{ l.formation }}</span>
+          @for (entry of filled(); track entry.position) {
+            <span class="slot" [class.full]="entry.filled >= entry.slots" [class.over]="entry.filled > entry.slots">
+              <fl-position [position]="entry.position" /> {{ entry.filled }}/{{ entry.slots }}
+            </span>
+          }
+        </div>
+      } @else {
+        <p-skeleton height="5rem" />
+      }
+    </aside>
+  </div>
+
+  <section class="card table-card">
+    <div class="card-title">
+      <h2><i class="pi pi-users"></i>{{ 'common.players' | t }}</h2>
+      @if (page(); as p) { <span class="muted small">{{ 'market.found' | t: { n: p.totalElements } }}</span> }
+    </div>
+
+    <p-table [value]="page()?.content ?? []" [loading]="loading() && !page()" dataKey="id" [rowHover]="true"
+             styleClass="market-table" [tableStyle]="{ 'min-width': '60rem' }">
+      <ng-template #header>
+        <tr>
+          <th>{{ 'common.player' | t }}</th>
+          <th>{{ 'common.position' | t }}</th>
+          <th>{{ 'common.status' | t }}</th>
+          <th class="right">{{ 'common.price' | t }}</th>
+          <th class="right">{{ 'common.variation' | t }}</th>
+          <th class="right">{{ 'common.average' | t }}</th>
+          <th class="right">{{ 'common.last' | t }}</th>
+          <th class="right">{{ 'common.games' | t }}</th>
+          <th class="right">{{ 'common.actions' | t }}</th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-p>
+        <tr [class.mine]="p.inMyLineup">
+          <td>
+            <a class="player" [routerLink]="['/players', p.id]">
+              <fl-avatar [seed]="p.avatarSeed" [primary]="p.club.primaryColor" [secondary]="p.club.secondaryColor" [size]="38" />
+              <span class="stack">
+                <strong class="ellipsis">{{ p.name }}</strong>
+                <span class="row small muted"><fl-crest [club]="p.club" [size]="14" />{{ p.club.name }} · {{ 'player.years' | t: { n: p.age } }}</span>
+              </span>
+            </a>
+          </td>
+          <td><fl-position [position]="p.position" /></td>
+          <td><fl-status [status]="p.status" /></td>
+          <td class="right num strong">{{ p.price | money }}</td>
+          <td class="right"><fl-variation [value]="p.variation" /></td>
+          <td class="right num">{{ p.averageScore | num }}</td>
+          <td class="right"><fl-points [value]="p.lastScore" /></td>
+          <td class="right num">{{ p.gamesPlayed }}</td>
+          <td class="right">
+            @if (p.inMyLineup) {
+              <button pButton type="button" size="small" severity="danger" [outlined]="true" icon="pi pi-minus"
+                      [label]="'market.sell' | t" [disabled]="!marketOpen()" [loading]="busy() === p.id"
+                      (click)="sell(p)" [attr.data-action]="'sell-' + p.id"></button>
+            } @else {
+              <span [pTooltip]="cannotAfford(p) ? ('market.cantAfford' | t) : positionFull(p) ? ('market.positionFull' | t) : ''"
+                    tooltipPosition="left">
+                <button pButton type="button" size="small" icon="pi pi-plus" [label]="'market.buy' | t"
+                        [disabled]="!marketOpen() || cannotAfford(p) || positionFull(p) || p.status === 'INJURED' || p.status === 'SUSPENDED'"
+                        [loading]="busy() === p.id" (click)="buy(p)" [attr.data-action]="'buy-' + p.id"></button>
+              </span>
+            }
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr><td colspan="9"><fl-empty icon="pi pi-search" [title]="'market.empty' | t" /></td></tr>
+      </ng-template>
+    </p-table>
+
+    @if (page(); as p) {
+      @if (p.totalPages > 1) {
+        <p-paginator [rows]="p.size" [totalRecords]="p.totalElements" [first]="p.page * p.size" (onPageChange)="onPage($event)" />
+      }
+    }
+  </section>
+</div>
+
+<p-dialog [header]="'market.transactions' | t" [visible]="showTransactions()" (visibleChange)="showTransactions.set($event)"
+          [modal]="true" [style]="{ width: '40rem' }" [breakpoints]="{ '640px': '95vw' }" [dismissableMask]="true">
+  <div class="list">
+    @for (t of transactions(); track t.id) {
+      <div class="list-item">
+        <span class="chip" [class.green]="t.type === 'SELL'" [class.red]="t.type === 'BUY'">
+          {{ (t.type === 'BUY' ? 'market.buy' : 'market.sell') | t }}
+        </span>
+        <div class="stack">
+          <strong>{{ t.playerName }}</strong>
+          <span class="small muted">{{ t.createdAt | when }} · {{ 'common.roundN' | t: { n: t.roundNumber } }}</span>
+        </div>
+        <span class="spacer"></span>
+        <div class="stack right">
+          <strong class="num">{{ t.type === 'BUY' ? '−' : '+' }}{{ t.price | money }}</strong>
+          <span class="small muted">{{ 'common.balance' | t }} {{ t.balanceAfter | money }}</span>
+        </div>
+      </div>
+    } @empty {
+      <fl-empty icon="pi pi-list" [title]="'market.noTransactions' | t" />
+    }
+  </div>
+</p-dialog>

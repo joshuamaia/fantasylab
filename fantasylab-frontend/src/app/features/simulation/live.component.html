@@ -1,0 +1,139 @@
+<div class="page">
+  @if (state(); as s) {
+    <header class="page-header">
+      <div>
+        <h1 class="row">{{ 'live.title' | t }}
+          @if (running()) { <span class="chip red live">{{ 'common.live' | t }}</span> }
+        </h1>
+        <p>{{ 'live.subtitle' | t: { n: s.roundNumber } }}</p>
+      </div>
+      <div class="actions">
+        @if (s.speed) { <span class="chip"><i class="pi pi-forward"></i>{{ 'live.speed' | t }}: {{ 'admin.speed.' + s.speed | t }}</span> }
+        <span class="chip" [class.green]="sse.state() === 'open'" [class.red]="sse.state() !== 'open'">
+          <i class="pi pi-wifi"></i>{{ (sse.state() === 'open' ? 'topbar.connection.online' : 'topbar.connection.offline') | t }}
+        </span>
+      </div>
+    </header>
+
+    @if (sse.state() === 'reconnecting') {
+      <div class="banner warn"><i class="pi pi-spin pi-spinner"></i>{{ 'live.reconnecting' | t }}</div>
+    }
+
+    @if (!running() && s.roundStatus !== 'FINISHED') {
+      <div class="card">
+        <fl-empty icon="pi pi-bolt" [title]="'live.idle' | t" [message]="'live.idleHint' | t: { n: s.roundNumber }" />
+      </div>
+    }
+
+    <section class="scoreboard card" [class.running]="running()">
+      <div class="clock">
+        <span class="minute">{{ s.minute }}&#8242;</span>
+        <span class="muted small">{{ 'round.status.' + s.roundStatus | t }}</span>
+      </div>
+      <div class="progress">
+        <div class="row"><span class="small strong">{{ 'live.progress' | t }}</span><span class="spacer"></span>
+          <span class="small num">{{ s.progress }}%</span></div>
+        <p-progressbar [value]="s.progress" [showValue]="false" styleClass="live-bar" />
+        <div class="marks"><span>0'</span><span>45'</span><span>90'</span></div>
+      </div>
+      <div class="facts">
+        <div><strong>{{ totalGoals() }}</strong><span class="muted small">{{ 'event.GOAL' | t }}s</span></div>
+        <div><strong>{{ liveMatches() }}</strong><span class="muted small">{{ 'common.live' | t }}</span></div>
+        <div class="mine"><strong>{{ s.myTeamPoints | num }}</strong><span class="muted small">{{ 'live.myTeam' | t }}</span></div>
+      </div>
+    </section>
+
+    <div class="live-layout">
+      <section class="card matches">
+        <div class="card-title"><h2><i class="pi pi-th-large"></i>{{ 'live.matches' | t }}</h2>
+          @if (focusMatch() !== null) {
+            <button pButton type="button" size="small" [text]="true" icon="pi pi-filter-slash" (click)="focusMatch.set(null)"></button>
+          }
+        </div>
+        @for (m of s.matches; track m.id) {
+          <button type="button" class="match" [class.focus]="focusMatch() === m.id" [class.flash]="flashed().has(m.id)"
+                  (click)="toggleFocus(m)">
+            <span class="team" [title]="m.home.name"><fl-crest [club]="m.home" [size]="26" /><span class="ellipsis">{{ m.home.shortName }}</span></span>
+            <span class="score" [class.live]="m.status === 'LIVE'">
+              @if (m.status === 'SCHEDULED') { – } @else { {{ m.homeScore }}<i>:</i>{{ m.awayScore }} }
+            </span>
+            <span class="team away" [title]="m.away.name"><span class="ellipsis">{{ m.away.shortName }}</span><fl-crest [club]="m.away" [size]="26" /></span>
+            <span class="state" [attr.data-status]="m.status">
+              @if (m.status === 'LIVE') { {{ m.minute }}' } @else { {{ 'match.status.' + m.status | t }} }
+            </span>
+          </button>
+        }
+      </section>
+
+      <section class="card feed">
+        <div class="card-title"><h2><i class="pi pi-bolt"></i>{{ 'live.feed' | t }}</h2></div>
+        <div class="timeline">
+          @for (item of feedItems(); track item.event.matchId + '-' + item.event.sequence) {
+            <div class="event" [attr.data-type]="item.event.type">
+              <span class="min">{{ item.event.minute }}'</span>
+              <span class="ico"><i [class]="icon(item.event.type)"></i></span>
+              <div class="stack">
+                <strong>{{ 'event.' + item.event.type | t }} · {{ item.event.playerName }}</strong>
+                <span class="small muted">
+                  {{ item.event.clubShortName }}
+                  @if (item.match && (item.event.type === 'GOAL' || item.event.type === 'OWN_GOAL')) { · {{ item.match.home.shortName }} {{ item.match.homeScore }}–{{ item.match.awayScore }} {{ item.match.away.shortName }} }
+                  @if (item.assist) { · {{ 'live.assistBy' | t: { name: item.assist } }} }
+                  @if (item.event.type === 'SUBSTITUTION' && item.event.relatedPlayerName) { · {{ 'live.subFor' | t: { name: item.event.relatedPlayerName } }} }
+                </span>
+              </div>
+            </div>
+          } @empty {
+            <fl-empty icon="pi pi-clock" [title]="'live.noFeed' | t" />
+          }
+        </div>
+      </section>
+
+      <aside class="side">
+        <section class="card my-team">
+          <div class="card-title"><h2><i class="pi pi-user"></i>{{ 'live.myTeam' | t }}</h2>
+            <strong class="team-points">{{ s.myTeamPoints | num }}</strong></div>
+          @for (lp of s.myPlayers; track lp.player.id) {
+            <div class="list-item">
+              <fl-avatar [seed]="lp.player.avatarSeed" [primary]="lp.player.club.primaryColor"
+                         [secondary]="lp.player.club.secondaryColor" [size]="28" />
+              <fl-position [position]="lp.player.position" />
+              <span class="ellipsis small">{{ lp.player.name }}</span>
+              @if (lp.captain) { <span class="cap">C</span> }
+              <span class="spacer"></span>
+              <fl-points [value]="lp.livePoints" />
+            </div>
+          } @empty {
+            <fl-empty icon="pi pi-users" [title]="'common.noData' | t" />
+          }
+        </section>
+
+        <section class="card">
+          <div class="card-title"><h2><i class="pi pi-trophy"></i>{{ (running() ? 'live.ranking' : 'ranking.round') | t }}</h2>
+            @if (s.ranking?.live) { <span class="chip green live">{{ 'ranking.liveBadge' | t }}</span> }</div>
+          @for (row of s.ranking?.rows ?? []; track row.teamId) {
+            <div class="list-item rank" [class.me]="row.me">
+              <span class="pos">{{ row.position }}</span>
+              <span class="stack">
+                <strong class="ellipsis small">{{ row.teamName }}</strong>
+                <span class="muted small ellipsis">{{ row.ownerName }}</span>
+              </span>
+              <span class="spacer"></span>
+              <span class="stack right">
+                <strong class="num small">{{ row.totalPoints | num }}</strong>
+                <span class="num small muted">+{{ row.roundPoints | num }}</span>
+              </span>
+            </div>
+          }
+          <a routerLink="/ranking" class="small">{{ 'common.seeAll' | t }} →</a>
+        </section>
+      </aside>
+    </div>
+  } @else {
+    <p-skeleton width="16rem" height="2rem" />
+    <p-skeleton height="7rem" borderRadius="16px" />
+    <div class="live-layout">
+      <p-skeleton height="30rem" borderRadius="16px" /><p-skeleton height="30rem" borderRadius="16px" />
+      <p-skeleton height="30rem" borderRadius="16px" />
+    </div>
+  }
+</div>

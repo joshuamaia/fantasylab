@@ -1,0 +1,53 @@
+.lineup-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 1.25rem; align-items: start; }
+
+.pitch-col { display: flex; flex-direction: column; gap: .9rem; }
+
+.formation-bar { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding: .7rem 1rem; }
+
+.hint { display: flex; align-items: center; gap: .4rem; margin: 0; }
+
+.side { display: flex; flex-direction: column; gap: 1rem; }
+
+.summary {
+  display: grid; grid-template-columns: 1fr 1fr; gap: .9rem;
+  .figure { display: flex; flex-direction: column; }
+  .figure strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+  .figure strong.green { color: var(--fl-primary); }
+  .figure.big { grid-column: span 2; }
+  .figure.big strong { font-size: 2rem; color: var(--fl-primary); }
+  .status-line, .issues { grid-column: span 2; }
+}
+
+.issues {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .35rem; font-size: .85rem;
+  li { display: flex; gap: .4rem; align-items: baseline; color: var(--fl-muted); }
+  i { color: #f59e0b; font-size: .75rem; }
+}
+
+.selected {
+  display: flex; flex-direction: column; gap: .9rem; border-color: color-mix(in srgb, var(--fl-primary) 45%, transparent);
+  .sel-figures { display: flex; gap: 1.5rem; }
+  .sel-figures span { display: flex; flex-direction: column; }
+  .sel-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+}
+
+.excess { border-color: rgba(245, 158, 11, .45); h3 i { color: #f59e0b !important; } }
+
+.list-item.sel { background: var(--fl-primary-soft); }
+
+.cap {
+  width: 1.2rem; height: 1.2rem; border-radius: 50%; display: grid; place-items: center; background: #facc15; color: #3b2a00;
+  font-size: .65rem; font-weight: 900;
+}
+
+@media (max-width: 1100px) {
+  .lineup-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+.formation-bar ::ng-deep .p-togglebutton { white-space: nowrap; }
+
+@media (max-width: 560px) {
+  .formation-bar { gap: .5rem; }
+  .formation-bar ::ng-deep .p-selectbutton { display: flex; flex-wrap: wrap; }
+  .formation-bar ::ng-deep .p-togglebutton { padding: .45rem .6rem; font-size: .85rem; }
+}

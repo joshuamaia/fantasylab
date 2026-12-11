@@ -1,0 +1,150 @@
+<div class="page">
+  @if (data(); as d) {
+    <header class="page-header">
+      <div>
+        <h1>{{ 'dashboard.hello' | t: { name: d.ownerName.split(' ')[0] } }}</h1>
+        <p>{{ 'dashboard.subtitle' | t: { team: d.teamName } }}</p>
+      </div>
+      <div class="actions">
+        @if (d.marketOpen) {
+          <a pButton routerLink="/market" icon="pi pi-shopping-cart" [label]="'dashboard.goMarket' | t" [outlined]="true"></a>
+          <a pButton routerLink="/lineup" icon="pi pi-sitemap" [label]="'dashboard.goLineup' | t"></a>
+        } @else {
+          <a pButton routerLink="/live" icon="pi pi-bolt" [label]="'dashboard.goLive' | t"></a>
+        }
+      </div>
+    </header>
+
+    <div class="banner" [class.warn]="!d.marketOpen">
+      <i class="pi" [class.pi-lock-open]="d.marketOpen" [class.pi-lock]="!d.marketOpen"></i>
+      <span>{{ (d.marketOpen ? 'dashboard.marketOpenHint' : 'dashboard.marketClosedHint') | t }}</span>
+      <span class="spacer"></span>
+      <span class="chip">{{ 'dashboard.nextRound' | t }}: {{ d.nextRound }}/{{ d.totalRounds }} · {{ 'round.status.' + d.nextRoundStatus | t }}</span>
+    </div>
+
+    <section class="grid kpis">
+      <fl-stat [accent]="true" icon="pi pi-wallet" [label]="'common.patrimony' | t" [value]="d.patrimony | money"
+               [hint]="('common.balance' | t) + ': ' + (d.balance | money)" />
+      <fl-stat icon="pi pi-trophy" [label]="'dashboard.position' | t"
+               [value]="d.rankingPosition ? d.rankingPosition + 'º' : '—'"
+               [hint]="'dashboard.positionOf' | t: { n: d.participants }" />
+      <fl-stat icon="pi pi-star" [label]="'dashboard.lastRound' | t" [value]="(d.lastRoundPoints | num) + ' pts'" />
+      <fl-stat icon="pi pi-chart-bar" [label]="'dashboard.totalPoints' | t" [value]="(d.totalPoints | num) + ' pts'" />
+    </section>
+
+    <section class="layout">
+      <div class="card chart-card">
+        <div class="card-title"><h2><i class="pi pi-chart-line"></i>{{ 'dashboard.patrimonyEvolution' | t }}</h2></div>
+        <p-chart type="line" [data]="patrimonyChart()" [options]="lineOptions()" height="240px" />
+      </div>
+
+      <div class="card lineup-card">
+        <div class="card-title">
+          <h2><i class="pi pi-sitemap"></i>{{ 'dashboard.myLineup' | t }}</h2>
+          @if (d.lineup; as l) { <span class="chip green">{{ l.formation }}</span> }
+        </div>
+        @if (d.lineup; as l) {
+          <fl-pitch [players]="pitchPlayers()" [slots]="l.slots" [compact]="true" [interactive]="false"
+                    [showPoints]="l.roundStatus === 'IN_PROGRESS'" />
+          <div class="lineup-foot">
+            <span class="muted">{{ 'common.teamValue' | t }} <strong>{{ l.teamValue | money }}</strong></span>
+            <a routerLink="/lineup">{{ 'dashboard.goLineup' | t }} →</a>
+          </div>
+        }
+      </div>
+
+      <div class="card chart-card">
+        <div class="card-title"><h2><i class="pi pi-chart-bar"></i>{{ 'dashboard.scoreEvolution' | t }}</h2></div>
+        <p-chart type="bar" [data]="scoreChart()" [options]="barOptions()" height="220px" />
+      </div>
+    </section>
+
+    <section class="grid grid-3">
+      <div class="card">
+        <div class="card-title">
+          <h2><i class="pi pi-arrow-up-right"></i>{{ 'dashboard.topValued' | t }}</h2>
+          <a routerLink="/market" class="small">{{ 'common.seeAll' | t }}</a>
+        </div>
+        <div class="list">
+          @for (p of d.topValued; track p.id) {
+            <div class="list-item clickable" (click)="openPlayer(p)">
+              <fl-avatar [seed]="p.avatarSeed" [primary]="p.club.primaryColor" [secondary]="p.club.secondaryColor" [size]="36" />
+              <div class="stack">
+                <strong class="ellipsis">{{ p.name }}</strong>
+                <span class="row small muted"><fl-position [position]="p.position" /> {{ p.club.shortName }}</span>
+              </div>
+              <span class="spacer"></span>
+              <div class="stack right">
+                <strong class="num">{{ p.price | money }}</strong>
+                <fl-variation [value]="p.variation" />
+              </div>
+            </div>
+          } @empty {
+            <fl-empty icon="pi pi-chart-line" [title]="'common.noData' | t" />
+          }
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <h2><i class="pi pi-star"></i>{{ 'dashboard.topScorers' | t }}</h2>
+          <a routerLink="/market" class="small">{{ 'common.seeAll' | t }}</a>
+        </div>
+        <div class="list">
+          @for (p of d.topScorers; track p.id) {
+            <div class="list-item clickable" (click)="openPlayer(p)">
+              <fl-avatar [seed]="p.avatarSeed" [primary]="p.club.primaryColor" [secondary]="p.club.secondaryColor" [size]="36" />
+              <div class="stack">
+                <strong class="ellipsis">{{ p.name }}</strong>
+                <span class="row small muted"><fl-position [position]="p.position" /> {{ p.club.shortName }}</span>
+              </div>
+              <span class="spacer"></span>
+              <div class="stack right">
+                <fl-points [value]="p.lastScore" />
+                <span class="small muted">{{ 'common.average' | t }} {{ p.averageScore | num }}</span>
+              </div>
+            </div>
+          } @empty {
+            <fl-empty icon="pi pi-star" [title]="'common.noData' | t" />
+          }
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <h2><i class="pi pi-calendar"></i>{{ 'dashboard.nextMatches' | t: { n: d.nextRound } }}</h2>
+          <a routerLink="/championship" class="small">{{ 'common.seeAll' | t }}</a>
+        </div>
+        <div class="list">
+          @for (m of d.nextMatches; track m.id) {
+            <div class="match-line">
+              <span class="home"><span class="ellipsis">{{ m.home.shortName }}</span><fl-crest [club]="m.home" [size]="24" /></span>
+              <span class="score" [class.live]="m.status === 'LIVE'">
+                @if (m.status === 'SCHEDULED') { {{ 'common.vs' | t }} } @else { {{ m.homeScore }} - {{ m.awayScore }} }
+              </span>
+              <span class="away"><fl-crest [club]="m.away" [size]="24" /><span class="ellipsis">{{ m.away.shortName }}</span></span>
+            </div>
+          } @empty {
+            <fl-empty icon="pi pi-calendar" [title]="'common.noData' | t" />
+          }
+        </div>
+      </div>
+    </section>
+  } @else if (failed()) {
+    <div class="card">
+      <fl-empty icon="pi pi-exclamation-triangle" [title]="'common.error' | t">
+        <button pButton type="button" [label]="'common.retry' | t" icon="pi pi-refresh" (click)="load()"></button>
+      </fl-empty>
+    </div>
+  } @else {
+    <p-skeleton width="16rem" height="2rem" />
+    <section class="grid kpis">
+      @for (i of [1, 2, 3, 4]; track i) { <p-skeleton height="6rem" borderRadius="16px" /> }
+    </section>
+    <section class="layout">
+      <p-skeleton height="18rem" borderRadius="16px" />
+      <p-skeleton height="34rem" borderRadius="16px" styleClass="lineup-skeleton" />
+      <p-skeleton height="15rem" borderRadius="16px" />
+    </section>
+  }
+</div>

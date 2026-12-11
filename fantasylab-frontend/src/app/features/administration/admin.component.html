@@ -1,0 +1,132 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <h1>{{ 'admin.title' | t }}</h1>
+      <p>{{ 'admin.subtitle' | t }}</p>
+    </div>
+    <div class="actions">
+      <button pButton type="button" icon="pi pi-refresh" [text]="true" severity="secondary" (click)="load()" aria-label="refresh"></button>
+    </div>
+  </header>
+
+  @if (overview(); as o) {
+    <section class="grid kpis">
+      <fl-stat icon="pi pi-users" [label]="'admin.users' | t" [value]="o.users" />
+      <fl-stat icon="pi pi-id-card" [label]="'admin.teams' | t" [value]="o.teams" />
+      <fl-stat icon="pi pi-shield" [label]="'admin.clubs' | t" [value]="o.clubs" />
+      <fl-stat icon="pi pi-user" [label]="'admin.players' | t" [value]="o.players" />
+      <fl-stat icon="pi pi-bolt" [label]="'admin.events' | t" [value]="o.events" />
+    </section>
+
+    <div class="grid grid-2">
+      <section class="card sim">
+        <div class="card-title">
+          <h2><i class="pi pi-play-circle"></i>{{ 'admin.simulation' | t }}</h2>
+          <span class="chip">{{ 'championship.progress' | t: { done: o.championship.finishedRounds, total: o.championship.totalRounds } }}</span>
+        </div>
+
+        @if (active(); as a) {
+          <div class="running">
+            <div class="row">
+              <span class="chip red live">{{ 'common.live' | t }}</span>
+              <strong>{{ 'admin.running' | t: { n: a.roundNumber, p: a.progress } }}</strong>
+              <span class="spacer"></span>
+              <span class="num strong">{{ a.minute }}'</span>
+            </div>
+            <p-progressbar [value]="a.progress" [showValue]="false" />
+            <a pButton routerLink="/live" icon="pi pi-bolt" [label]="'admin.liveLink' | t" [outlined]="true"></a>
+          </div>
+        } @else if (finished()) {
+          <fl-empty icon="pi pi-flag-fill" [title]="'admin.championshipDone' | t" />
+        } @else {
+          <label class="field-label">{{ 'live.speed' | t }}</label>
+          <p-selectbutton [options]="speedOptions()" optionLabel="label" optionValue="value" [ngModel]="speed()"
+                          (ngModelChange)="speed.set($event)" [allowEmpty]="false" />
+          <button pButton type="button" icon="pi pi-play" class="start" data-action="start-round"
+                  [label]="'admin.startRound' | t: { n: o.championship.currentRound }"
+                  [loading]="busy()" (click)="start()"></button>
+        }
+      </section>
+
+      <section class="card">
+        <div class="card-title">
+          <h2><i class="pi pi-shopping-cart"></i>{{ 'admin.market' | t }}</h2>
+          <span class="chip" [class.green]="o.championship.marketOpen" [class.red]="!o.championship.marketOpen">
+            {{ (o.championship.marketOpen ? 'common.open' : 'common.closed') | t }}
+          </span>
+        </div>
+        <p class="muted">{{ 'common.roundN' | t: { n: o.championship.currentRound } }} · {{ 'round.status.' + o.championship.currentRoundStatus | t }}</p>
+        <div class="row">
+          <button pButton type="button" icon="pi pi-lock-open" [label]="'admin.openMarket' | t" [outlined]="true"
+                  [disabled]="o.championship.marketOpen || !!active() || busy()" (click)="market(true)"></button>
+          <button pButton type="button" icon="pi pi-lock" [label]="'admin.closeMarket' | t" severity="secondary" [outlined]="true"
+                  [disabled]="!o.championship.marketOpen || busy()" (click)="market(false)"></button>
+        </div>
+        <a routerLink="/rules" class="rules-link"><i class="pi pi-table"></i> {{ 'admin.scoringRules' | t }} →</a>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-title"><h2><i class="pi pi-server"></i>{{ 'admin.executions' | t }}</h2></div>
+      <p-table [value]="o.executions" [tableStyle]="{ 'min-width': '56rem' }" size="small">
+        <ng-template #header>
+          <tr><th>#</th><th>{{ 'common.round' | t }}</th><th>{{ 'common.status' | t }}</th><th>{{ 'live.speed' | t }}</th>
+            <th class="right">{{ 'common.minute' | t }}</th><th class="right">{{ 'admin.eventCount' | t }}</th>
+            <th class="right">{{ 'admin.attempts' | t }}</th><th>{{ 'admin.startedBy' | t }}</th><th></th>
+            <th class="right">{{ 'common.actions' | t }}</th></tr>
+        </ng-template>
+        <ng-template #body let-e>
+          <tr>
+            <td class="num">{{ e.id }}</td>
+            <td>R{{ e.roundNumber }}</td>
+            <td><span class="chip" [class.green]="e.status === 'COMPLETED'" [class.red]="e.status === 'FAILED' || e.status === 'INTERRUPTED'"
+                      [class.amber]="e.status === 'RUNNING'">{{ 'admin.execStatus.' + e.status | t }}</span></td>
+            <td>{{ 'admin.speed.' + e.speed | t }}</td>
+            <td class="right num">{{ e.minute }}'</td>
+            <td class="right num">{{ e.eventCount }}</td>
+            <td class="right num">{{ e.attempts }}</td>
+            <td>{{ e.startedBy ?? '—' }}</td>
+            <td class="small muted">{{ e.startedAt | when }}</td>
+            <td class="right">
+              @if (resumable(e)) {
+                <button pButton type="button" size="small" icon="pi pi-replay" [label]="'admin.resume' | t"
+                        [disabled]="busy() || !!active()" (click)="resume(e)"></button>
+              }
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+          <tr><td colspan="10"><fl-empty icon="pi pi-server" [title]="'common.noData' | t" /></td></tr>
+        </ng-template>
+      </p-table>
+    </section>
+
+    <div class="grid grid-2">
+      <section class="card">
+        <div class="card-title"><h2><i class="pi pi-exclamation-triangle"></i>{{ 'admin.errors' | t }}</h2></div>
+        @for (err of errors(); track err.id) {
+          <div class="list-item error">
+            <span class="chip red">#{{ err.executionId }}</span>
+            <div class="stack"><span class="small">{{ err.message }}</span><span class="small muted">{{ err.occurredAt | when }}</span></div>
+          </div>
+        } @empty {
+          <fl-empty icon="pi pi-check-circle" [title]="'admin.noErrors' | t" />
+        }
+      </section>
+
+      <section class="card danger-zone">
+        <div class="card-title"><h2><i class="pi pi-trash"></i>{{ 'admin.reset' | t }}</h2></div>
+        <p class="muted">{{ 'admin.resetHint' | t }}</p>
+        <div class="row">
+          <input pInputText [ngModel]="confirmation()" (ngModelChange)="confirmation.set($event)" placeholder="RESET"
+                 aria-label="RESET" />
+          <button pButton type="button" severity="danger" icon="pi pi-refresh" [label]="'admin.resetButton' | t"
+                  [disabled]="confirmation() !== 'RESET' || busy() || !o.resetAllowed" (click)="reset()"></button>
+        </div>
+      </section>
+    </div>
+  } @else {
+    <section class="grid kpis">@for (i of [1, 2, 3, 4, 5]; track i) { <p-skeleton height="5.5rem" borderRadius="16px" /> }</section>
+    <p-skeleton height="16rem" borderRadius="16px" />
+  }
+</div>

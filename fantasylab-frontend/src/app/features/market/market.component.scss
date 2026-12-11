@@ -1,0 +1,47 @@
+.market-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1.25rem; }
+
+.filters { display: flex; flex-direction: column; gap: .8rem; }
+
+.filters-row {
+  display: flex; flex-wrap: wrap; gap: .6rem; align-items: center;
+  ::ng-deep .num-input { width: 7.5rem; }
+  ::ng-deep .club-select { min-width: 13rem; }
+}
+
+.search {
+  position: relative; flex: 1 1 14rem; display: flex;
+  i { position: absolute; left: .8rem; top: 50%; transform: translateY(-50%); color: var(--fl-muted); }
+  input { width: 100%; padding-left: 2.3rem; }
+}
+
+.check { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; font-weight: 600; font-size: .85rem; }
+
+.squad {
+  display: flex; flex-direction: column; gap: .8rem;
+  .money { display: flex; justify-content: space-between; align-items: baseline; }
+  .money strong { font-size: 1.35rem; color: var(--fl-primary); font-variant-numeric: tabular-nums; }
+  .money .muted-strong { color: var(--fl-text); font-size: 1.05rem; }
+}
+
+.slots {
+  display: flex; flex-wrap: wrap; gap: .4rem; align-items: center;
+  .slot {
+    display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .45rem .2rem .2rem; border-radius: 8px;
+    background: var(--fl-surface-2); font-weight: 700; font-size: .8rem; font-variant-numeric: tabular-nums;
+  }
+  .slot.full { color: var(--fl-primary); }
+  .slot.over { color: var(--fl-down); }
+}
+
+.table-card { padding-bottom: .5rem; }
+
+.player {
+  display: flex; align-items: center; gap: .7rem; color: inherit; text-decoration: none; min-width: 0;
+  &:hover strong { color: var(--fl-primary); }
+}
+
+tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--fl-primary); }
+
+@media (max-width: 1100px) {
+  .market-layout { grid-template-columns: minmax(0, 1fr); }
+}

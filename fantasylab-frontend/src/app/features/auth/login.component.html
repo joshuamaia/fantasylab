@@ -1,0 +1,72 @@
+<div class="login">
+  <section class="hero">
+    <fl-logo [size]="44" />
+    <div class="hero-copy">
+      <h1>{{ 'app.tagline' | t }}</h1>
+      <p>{{ 'login.subtitle' | t }}</p>
+      <ul>
+        <li><i class="pi pi-shopping-cart"></i>{{ 'login.feature.market' | t }}</li>
+        <li><i class="pi pi-bolt"></i>{{ 'login.feature.live' | t }}</li>
+        <li><i class="pi pi-trophy"></i>{{ 'login.feature.ranking' | t }}</li>
+      </ul>
+    </div>
+    <div class="pitch" aria-hidden="true">
+      <span class="line half"></span>
+      <span class="circle"></span>
+      <span class="box top"></span>
+      <span class="box bottom"></span>
+      @for (dot of [[50, 12], [22, 32], [50, 30], [78, 32], [32, 55], [68, 55], [15, 75], [40, 78], [60, 78], [85, 75], [50, 92]]; track $index) {
+        <span class="dot" [style.left.%]="dot[0]" [style.top.%]="dot[1]"></span>
+      }
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tools">
+      <button pButton type="button" [text]="true" severity="secondary" (click)="toggleLanguage()">
+        <i class="pi pi-globe"></i>&nbsp;{{ i18n.language() === 'pt-BR' ? 'English' : 'Português' }}
+      </button>
+      <button pButton type="button" [text]="true" [rounded]="true" severity="secondary"
+              [icon]="theme.theme() === 'dark' ? 'pi pi-sun' : 'pi pi-moon'" (click)="theme.toggle()"
+              [attr.aria-label]="(theme.theme() === 'dark' ? 'nav.theme.light' : 'nav.theme.dark') | t"></button>
+    </div>
+
+    <form class="form" [formGroup]="form" (ngSubmit)="submit()">
+      <h2>{{ 'login.title' | t }}</h2>
+
+      @if (expired && !error()) {
+        <div class="banner warn"><i class="pi pi-clock"></i>{{ 'login.expired' | t }}</div>
+      }
+      @if (error(); as message) {
+        <div class="banner danger" role="alert"><i class="pi pi-exclamation-circle"></i>{{ message }}</div>
+      }
+
+      <label for="username">{{ 'login.username' | t }}</label>
+      <input pInputText id="username" formControlName="username" autocomplete="username" [fluid]="true" />
+
+      <label for="password">{{ 'login.password' | t }}</label>
+      <p-password inputId="password" formControlName="password" [feedback]="false" [toggleMask]="true"
+                  autocomplete="current-password" [fluid]="true" />
+
+      <button pButton type="submit" [label]="'login.submit' | t" icon="pi pi-sign-in" [loading]="loading()"
+              class="submit"></button>
+
+      <div class="demo">
+        <span>{{ 'login.demo' | t }}</span>
+        <div class="demo-buttons">
+          @for (account of demoAccounts; track account.username) {
+            <button type="button" class="demo-btn" (click)="fill(account)" [attr.data-user]="account.username">
+              <i [class]="account.icon"></i>
+              <span class="stack">
+                <strong>{{ account.label | t }}</strong>
+                <small>{{ account.username }} / {{ account.password }}</small>
+              </span>
+            </button>
+          }
+        </div>
+      </div>
+
+      <p class="disclaimer">{{ 'login.disclaimer' | t }}</p>
+    </form>
+  </section>
+</div>

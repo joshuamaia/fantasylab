@@ -1,0 +1,98 @@
+<div class="shell" [class.menu-open]="menuOpen()">
+  <aside class="sidebar">
+    <a class="brand" routerLink="/dashboard"><fl-logo [size]="34" /></a>
+
+    <nav>
+      @for (section of sections; track section.label) {
+        @if (visible(section.items).length) {
+          <span class="section">{{ section.label | t }}</span>
+          @for (item of visible(section.items); track item.path) {
+            <a [routerLink]="item.path" routerLinkActive="active" class="nav-item">
+              <i [class]="item.icon"></i>
+              <span>{{ item.label | t }}</span>
+              @if (item.path === '/live' && status.roundLive()) {
+                <span class="live-dot" aria-hidden="true"></span>
+              }
+            </a>
+          }
+        }
+      }
+    </nav>
+
+    <div class="sidebar-card">
+      <span class="label">{{ 'topbar.market' | t }}</span>
+      @if (status.market(); as market) {
+        <strong [class.open]="market.marketOpen">
+          <i class="pi" [class.pi-lock-open]="market.marketOpen" [class.pi-lock]="!market.marketOpen"></i>
+          {{ (market.marketOpen ? 'common.open' : 'common.closed') | t }}
+        </strong>
+        <span class="muted small">{{ 'topbar.round' | t: { n: market.currentRound, total: market.totalRounds } }}</span>
+      } @else {
+        <strong class="muted">…</strong>
+      }
+    </div>
+
+    <div class="user">
+      <span class="avatar">{{ initials() }}</span>
+      <div class="stack">
+        <strong class="ellipsis">{{ auth.user()?.displayName }}</strong>
+        <span class="muted small ellipsis">{{ auth.user()?.teamName ?? auth.user()?.role }}</span>
+      </div>
+      <button pButton type="button" icon="pi pi-sign-out" [text]="true" [rounded]="true" severity="secondary"
+              [pTooltip]="'nav.logout' | t" [attr.aria-label]="'nav.logout' | t" (click)="logout()"></button>
+    </div>
+  </aside>
+
+  <div class="backdrop" (click)="menuOpen.set(false)"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button pButton type="button" class="menu-btn" icon="pi pi-bars" [text]="true" severity="secondary"
+              [attr.aria-label]="'nav.menu' | t" (click)="menuOpen.set(!menuOpen())"></button>
+
+      @if (status.market(); as market) {
+        <span class="chip">
+          <i class="pi pi-calendar"></i>{{ 'topbar.round' | t: { n: market.currentRound, total: market.totalRounds } }}
+        </span>
+        @if (status.roundLive()) {
+          <a class="chip green live" routerLink="/live">
+            {{ 'topbar.live' | t }}
+            @if (status.liveMinute() !== null) { · {{ status.liveMinute() }}' }
+          </a>
+        } @else {
+          <span class="chip" [class.green]="market.marketOpen" [class.red]="!market.marketOpen">
+            <i class="pi" [class.pi-lock-open]="market.marketOpen" [class.pi-lock]="!market.marketOpen"></i>
+            {{ 'topbar.market' | t }} {{ (market.marketOpen ? 'common.open' : 'common.closed') | t | lowercase }}
+          </span>
+        }
+      }
+
+      <span class="spacer"></span>
+
+      <span class="conn" [class.on]="sse.state() === 'open'"
+            [pTooltip]="(sse.state() === 'open' ? 'topbar.connection.online' : 'topbar.connection.offline') | t"
+            tooltipPosition="bottom">
+        <i class="pi pi-wifi"></i>
+      </span>
+
+      <button pButton type="button" class="lang" [text]="true" severity="secondary" (click)="switchLanguage()"
+              [pTooltip]="'nav.language' | t" tooltipPosition="bottom">
+        <i class="pi pi-globe"></i>&nbsp;{{ i18n.language() === 'pt-BR' ? 'PT' : 'EN' }}
+      </button>
+
+      <button pButton type="button" [text]="true" [rounded]="true" severity="secondary"
+              [icon]="theme.theme() === 'dark' ? 'pi pi-sun' : 'pi pi-moon'"
+              [pTooltip]="(theme.theme() === 'dark' ? 'nav.theme.light' : 'nav.theme.dark') | t" tooltipPosition="bottom"
+              [attr.aria-label]="(theme.theme() === 'dark' ? 'nav.theme.light' : 'nav.theme.dark') | t"
+              (click)="theme.toggle()"></button>
+    </header>
+
+    @if (status.roundLive()) {
+      <div class="live-progress" [style.width.%]="status.liveProgress()"></div>
+    }
+
+    <main>
+      <router-outlet />
+    </main>
+  </div>
+</div>

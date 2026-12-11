@@ -1,0 +1,138 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <h1>{{ championship()?.name ?? ('championship.title' | t) }}</h1>
+      @if (championship(); as c) {
+        <p>{{ 'championship.season' | t: { n: c.season } }} · {{ 'championship.progress' | t: { done: c.finishedRounds, total: c.totalRounds } }}</p>
+      }
+    </div>
+  </header>
+
+  <p-tabs [value]="tab()" (valueChange)="tab.set($any($event))">
+    <p-tablist>
+      <p-tab value="standings"><i class="pi pi-list"></i>&nbsp;{{ 'championship.standings' | t }}</p-tab>
+      <p-tab value="calendar"><i class="pi pi-calendar"></i>&nbsp;{{ 'championship.calendar' | t }}</p-tab>
+    </p-tablist>
+    <p-tabpanels>
+      <p-tabpanel value="standings">
+        <section class="card">
+          <p-table [value]="standings()" [tableStyle]="{ 'min-width': '52rem' }" [rowHover]="true">
+            <ng-template #header>
+              <tr>
+                <th class="center">#</th>
+                <th>{{ 'common.club' | t }}</th>
+                <th class="center">{{ 'championship.pts' | t }}</th>
+                <th class="center">{{ 'championship.played' | t }}</th>
+                <th class="center">{{ 'championship.wins' | t }}</th>
+                <th class="center">{{ 'championship.draws' | t }}</th>
+                <th class="center">{{ 'championship.losses' | t }}</th>
+                <th class="center">{{ 'championship.gf' | t }}</th>
+                <th class="center">{{ 'championship.ga' | t }}</th>
+                <th class="center">{{ 'championship.gd' | t }}</th>
+                <th>{{ 'championship.form' | t }}</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-s>
+              <tr>
+                <td class="center"><span class="rank" [attr.data-zone]="zone(s.position, standings().length)">{{ s.position }}</span></td>
+                <td><span class="row"><fl-crest [club]="s.club" [size]="26" /><strong>{{ s.club.name }}</strong>
+                  <span class="muted small">{{ s.club.city }}</span></span></td>
+                <td class="center strong pts">{{ s.points }}</td>
+                <td class="center num">{{ s.played }}</td>
+                <td class="center num">{{ s.wins }}</td>
+                <td class="center num">{{ s.draws }}</td>
+                <td class="center num">{{ s.losses }}</td>
+                <td class="center num">{{ s.goalsFor }}</td>
+                <td class="center num">{{ s.goalsAgainst }}</td>
+                <td class="center num">{{ s.goalDifference > 0 ? '+' : '' }}{{ s.goalDifference }}</td>
+                <td><span class="form">@for (f of s.form; track $index) { <span [attr.data-r]="f">{{ 'form.' + f | t }}</span> }</span></td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr><td colspan="11"><p-skeleton height="12rem" /></td></tr>
+            </ng-template>
+          </p-table>
+        </section>
+      </p-tabpanel>
+
+      <p-tabpanel value="calendar">
+        <section class="card">
+          <div class="round-nav">
+            <button pButton type="button" icon="pi pi-chevron-left" [text]="true" [rounded]="true" (click)="go(-1)"
+                    [disabled]="roundNumber() <= 1" aria-label="previous"></button>
+            <div class="stack center">
+              <strong>{{ 'common.roundN' | t: { n: roundNumber() } }}</strong>
+              @if (currentRound(); as r) {
+                <span class="chip" [class.green]="r.status === 'FINISHED'" [class.amber]="r.status === 'OPEN'"
+                      [class.red]="r.status === 'IN_PROGRESS'">{{ 'round.status.' + r.status | t }}</span>
+              }
+            </div>
+            <button pButton type="button" icon="pi pi-chevron-right" [text]="true" [rounded]="true" (click)="go(1)"
+                    [disabled]="roundNumber() >= (championship()?.totalRounds ?? 38)" aria-label="next"></button>
+          </div>
+          <div class="round-strip">
+            @for (r of rounds(); track r.number) {
+              <button type="button" [class.active]="r.number === roundNumber()" [attr.data-status]="r.status"
+                      (click)="roundNumber.set(r.number)">{{ r.number }}</button>
+            }
+          </div>
+          <div class="fixtures">
+            @for (m of currentRound()?.matches ?? []; track m.id) {
+              <button type="button" class="match-line clickable fixture" (click)="open(m)">
+                <span class="home"><strong class="ellipsis">{{ m.home.name }}</strong><fl-crest [club]="m.home" [size]="30" /></span>
+                <span class="score" [class.live]="m.status === 'LIVE'">
+                  @if (m.status === 'SCHEDULED') { {{ 'common.vs' | t }} } @else { {{ m.homeScore }} - {{ m.awayScore }} }
+                </span>
+                <span class="away"><fl-crest [club]="m.away" [size]="30" /><strong class="ellipsis">{{ m.away.name }}</strong></span>
+              </button>
+            }
+          </div>
+        </section>
+      </p-tabpanel>
+    </p-tabpanels>
+  </p-tabs>
+</div>
+
+<p-dialog [header]="'championship.matchDetail' | t" [visible]="detailOpen()" (visibleChange)="detailOpen.set($event)"
+          [modal]="true" [style]="{ width: '52rem' }" [breakpoints]="{ '900px': '96vw' }" [dismissableMask]="true">
+  @if (detail(); as d) {
+    <div class="detail-head">
+      <div class="team"><fl-crest [club]="d.match.home" [size]="56" /><strong>{{ d.match.home.name }}</strong></div>
+      <div class="big-score">
+        @if (d.match.status === 'SCHEDULED') { {{ 'common.vs' | t }} } @else { {{ d.match.homeScore }} – {{ d.match.awayScore }} }
+        <span class="muted small">{{ 'match.status.' + d.match.status | t }}</span>
+      </div>
+      <div class="team"><fl-crest [club]="d.match.away" [size]="56" /><strong>{{ d.match.away.name }}</strong></div>
+    </div>
+
+    @if (d.events.length) {
+      <h3 class="section-title">{{ 'championship.timeline' | t }}</h3>
+      <div class="timeline">
+        @for (e of timeline(); track e.sequence) {
+          <div class="tl" [class.away]="side(d, e.clubId) === 'away'" [attr.data-type]="e.type">
+            <span class="min">{{ e.minute }}'</span>
+            <span class="what"><strong>{{ 'event.' + e.type | t }}</strong> {{ e.playerName }}
+              @if (e.relatedPlayerName && e.type === 'SUBSTITUTION') { <span class="muted"> ({{ 'live.subFor' | t: { name: e.relatedPlayerName } }})</span> }
+            </span>
+          </div>
+        }
+      </div>
+
+      <h3 class="section-title">{{ 'championship.playerScores' | t }}</h3>
+      <p-table [value]="topScores()" [scrollable]="true" scrollHeight="18rem" size="small">
+        <ng-template #header>
+          <tr><th>{{ 'common.player' | t }}</th><th>{{ 'common.position' | t }}</th><th class="right">Min</th>
+            <th class="right">{{ 'event.GOAL' | t }}</th><th class="right">{{ 'event.ASSIST' | t }}</th>
+            <th class="right">{{ 'common.points' | t }}</th></tr>
+        </ng-template>
+        <ng-template #body let-p>
+          <tr><td>{{ p.playerName }}</td><td><fl-position [position]="p.position" /></td>
+            <td class="right num">{{ p.minutesPlayed }}'</td><td class="right num">{{ p.goals }}</td>
+            <td class="right num">{{ p.assists }}</td><td class="right"><fl-points [value]="p.points" /></td></tr>
+        </ng-template>
+      </p-table>
+    } @else {
+      <fl-empty icon="pi pi-clock" [title]="'championship.noEvents' | t" />
+    }
+  }
+</p-dialog>

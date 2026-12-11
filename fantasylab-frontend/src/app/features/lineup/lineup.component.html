@@ -1,0 +1,145 @@
+<div class="page">
+  @if (lineup(); as l) {
+    <header class="page-header">
+      <div>
+        <h1>{{ l.teamName }}</h1>
+        <p class="row">
+          <span>{{ 'common.roundN' | t: { n: l.roundNumber } }}</span>
+          <span class="chip" [class.green]="l.status === 'CONFIRMED'" [class.amber]="l.status === 'DRAFT'">
+            {{ 'lineup.status.' + l.status | t }}
+          </span>
+          @if (live()) { <span class="chip green live">{{ 'common.live' | t }}</span> }
+        </p>
+      </div>
+      <div class="actions">
+        <button pButton type="button" icon="pi pi-save" [label]="'lineup.draft' | t" [outlined]="true" severity="secondary"
+                [disabled]="!editable() || busy()" (click)="draft()"></button>
+        <button pButton type="button" icon="pi pi-check" [label]="'lineup.confirm' | t"
+                [disabled]="!editable() || busy() || !l.complete" (click)="confirm()" data-action="confirm"></button>
+      </div>
+    </header>
+
+    @if (!editable()) {
+      <div class="banner warn"><i class="pi pi-lock"></i>{{ 'lineup.locked' | t }}</div>
+    }
+
+    <div class="lineup-layout">
+      <section class="pitch-col">
+        <div class="formation-bar card">
+          <span class="muted small strong">{{ 'lineup.formation' | t }}</span>
+          <p-selectbutton [options]="formationOptions()" optionLabel="label" optionValue="value" [ngModel]="l.formation"
+                          (ngModelChange)="changeFormation($event)" [disabled]="!editable() || busy()" [allowEmpty]="false" />
+        </div>
+        <fl-pitch [players]="pitchPlayers()" [slots]="l.slots" [selectedId]="selectedId()" [showPoints]="live()"
+                  [interactive]="true" (playerClick)="select($event)" (emptyClick)="editable() && hire($event)" />
+        <p class="muted small hint"><i class="pi pi-info-circle"></i> {{ 'lineup.captainHint' | t }}</p>
+      </section>
+
+      <aside class="side">
+        <section class="card summary">
+          @if (live()) {
+            <div class="figure big">
+              <span class="muted small">{{ 'lineup.livePoints' | t }}</span>
+              <strong>{{ l.liveRoundPoints | num }} <small>pts</small></strong>
+            </div>
+          }
+          <div class="figure">
+            <span class="muted small">{{ 'common.balance' | t }}</span>
+            <strong class="green">{{ l.balance | money }}</strong>
+          </div>
+          <div class="figure">
+            <span class="muted small">{{ 'common.teamValue' | t }}</span>
+            <strong>{{ l.teamValue | money }}</strong>
+          </div>
+          <div class="figure">
+            <span class="muted small">{{ 'common.patrimony' | t }}</span>
+            <strong>{{ l.patrimony | money }}</strong>
+          </div>
+          <div class="status-line">
+            @if (l.complete) {
+              <span class="chip green"><i class="pi pi-check"></i>{{ 'lineup.complete' | t }}</span>
+            } @else {
+              <span class="chip amber"><i class="pi pi-exclamation-triangle"></i>{{ 'lineup.incomplete' | t: { n: missing() } }}</span>
+            }
+          </div>
+          @if (l.issues.length) {
+            <ul class="issues">
+              @for (issue of l.issues; track issue) { <li><i class="pi pi-angle-right"></i>{{ issueText(issue) }}</li> }
+            </ul>
+          }
+        </section>
+
+        @if (selected(); as s) {
+          <section class="card selected">
+            <div class="row">
+              <fl-avatar [seed]="s.player.avatarSeed" [primary]="s.player.club.primaryColor"
+                         [secondary]="s.player.club.secondaryColor" [size]="52" />
+              <div class="stack">
+                <strong>{{ s.player.name }}</strong>
+                <span class="row small muted"><fl-position [position]="s.player.position" />
+                  <fl-crest [club]="s.player.club" [size]="16" />{{ s.player.club.shortName }}</span>
+              </div>
+            </div>
+            <div class="sel-figures">
+              <span><small class="muted">{{ 'common.price' | t }}</small><strong>{{ s.player.price | money }}</strong></span>
+              <span><small class="muted">{{ 'common.average' | t }}</small><strong>{{ s.player.averageScore | num }}</strong></span>
+              <span><small class="muted">{{ 'common.status' | t }}</small><fl-status [status]="s.player.status" /></span>
+            </div>
+            <div class="sel-actions">
+              <button pButton type="button" size="small" icon="pi pi-star" [label]="'lineup.makeCaptain' | t"
+                      [disabled]="!editable() || s.captain || busy()" (click)="makeCaptain(s)" data-action="captain"></button>
+              <button pButton type="button" size="small" icon="pi pi-minus" severity="danger" [outlined]="true"
+                      [label]="'lineup.remove' | t" [disabled]="!editable() || busy()" (click)="sell(s)"></button>
+              <a pButton size="small" [text]="true" icon="pi pi-user" [routerLink]="['/players', s.player.id]"
+                 [label]="'common.details' | t"></a>
+            </div>
+          </section>
+        }
+
+        @if (excess().length) {
+          <section class="card excess">
+            <div class="card-title"><h3><i class="pi pi-exclamation-triangle"></i>{{ 'lineup.adjustments' | t }}</h3></div>
+            @for (lp of excess(); track lp.player.id) {
+              <div class="list-item">
+                <fl-position [position]="lp.player.position" />
+                <span class="ellipsis">{{ lp.player.name }}</span>
+                <span class="spacer"></span>
+                <button pButton type="button" size="small" severity="danger" [text]="true" icon="pi pi-minus"
+                        [label]="'lineup.remove' | t" [disabled]="!editable() || busy()" (click)="sell(lp)"></button>
+              </div>
+            }
+          </section>
+        }
+
+        <section class="card">
+          <div class="card-title"><h3><i class="pi pi-list"></i>{{ 'lineup.list' | t }}</h3></div>
+          @for (group of grouped(); track group.position) {
+            @for (lp of group.players; track lp.player.id) {
+              <div class="list-item clickable" (click)="selectedId.set(lp.player.id)" [class.sel]="selectedId() === lp.player.id">
+                <fl-position [position]="lp.player.position" />
+                <span class="ellipsis">{{ lp.player.name }}</span>
+                @if (lp.captain) { <span class="cap">C</span> }
+                <span class="spacer"></span>
+                @if (live()) {
+                  <fl-points [value]="lp.livePoints" />
+                } @else {
+                  <span class="num small strong">{{ lp.player.price | money }}</span>
+                }
+              </div>
+            }
+          } @empty {
+            <fl-empty icon="pi pi-users" [title]="'lineup.incomplete' | t: { n: 11 }">
+              <a pButton routerLink="/market" icon="pi pi-shopping-cart" [label]="'dashboard.goMarket' | t"></a>
+            </fl-empty>
+          }
+        </section>
+      </aside>
+    </div>
+  } @else {
+    <p-skeleton width="14rem" height="2rem" />
+    <div class="lineup-layout">
+      <p-skeleton height="38rem" borderRadius="16px" />
+      <p-skeleton height="24rem" borderRadius="16px" />
+    </div>
+  }
+</div>

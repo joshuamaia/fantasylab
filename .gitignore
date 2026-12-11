@@ -1,0 +1,24 @@
+# Environment
+.env
+
+# Backend
+fantasylab-backend/target/
+*.iml
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Frontend
+fantasylab-frontend/node_modules/
+fantasylab-frontend/dist/
+fantasylab-frontend/.angular/
+fantasylab-frontend/coverage/
+
+# OS / logs
+.DS_Store
+Thumbs.db
+*.log
+
+# Local extra root CAs used only for Docker builds behind HTTPS interception
+fantasylab-backend/certs/*.crt
+fantasylab-frontend/certs/*.crt
